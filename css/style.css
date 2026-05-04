@@ -74,6 +74,25 @@
     padding: 20px 0;
 }
 
+.sticky-top {
+    position: sticky !important;
+    top: 0;
+    z-index: 1020;
+    transition: all 0.3s ease;
+}
+
+#authDropdown .dropdown-menu {
+    min-width: 200px;
+}
+
+#authDropdownToggle {
+    cursor: pointer;
+}
+
+#authDropdownToggle:hover {
+    color: var(--primary) !important;
+}
+
 .navbar-light .navbar-nav .nav-link:hover,
 .navbar-light .navbar-nav .nav-link.active {
     color: var(--primary);

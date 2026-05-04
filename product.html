@@ -89,12 +89,138 @@
                         <a href="detail.html" class="dropdown-item">Blog Detail</a>
                     </div>
                 </div>
+                <div class="nav-item dropdown ms-lg-3" id="authDropdown">
+                    <a href="#" class="nav-link dropdown-toggle d-flex align-items-center" data-bs-toggle="dropdown" id="authDropdownToggle">
+                        <i class="bi bi-person-circle fs-4 me-2"></i>
+                        <span id="authUserName">Login</span>
+                    </a>
+                    <div class="dropdown-menu dropdown-menu-end m-0" id="authDropdownMenu">
+                        <a href="#" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#loginModal" id="loginBtn">
+                            <i class="bi bi-box-arrow-in-right me-2"></i>Login
+                        </a>
+                        <a href="#" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#registerModal" id="registerBtn">
+                            <i class="bi bi-person-plus me-2"></i>Register
+                        </a>
+                        <div class="dropdown-divider" id="authDivider" style="display: none;"></div>
+                        <a href="#" class="dropdown-item" id="logoutBtn" style="display: none;">
+                            <i class="bi bi-box-arrow-right me-2"></i>Logout
+                        </a>
+                        <a href="profile.html" class="dropdown-item" id="profileBtn" style="display: none;">
+                            <i class="bi bi-person me-2"></i>Profile
+                        </a>
+                        <a href="#" class="dropdown-item" id="onboardingBtn" style="display: none;" onclick="if(typeof showPetOnboarding === 'function') { showPetOnboarding(); } return false;">
+                            <i class="bi bi-heart me-2"></i>Add First Pet
+                        </a>
+                    </div>
+                </div>
+                <a href="cart.html" class="nav-item nav-link position-relative d-inline-flex align-items-center">
+                    <i class="bi bi-cart fs-4"></i>
+                    <span class="position-absolute badge rounded-pill bg-danger" id="cartBadge" style="display: none; bottom: 0; right: 0; transform: translate(25%, 25%); font-size: 0.65rem; padding: 0.2em 0.4em; min-width: 1.3em; line-height: 1; z-index: 10;">0</span>
+                </a>
+                <a href="#" class="nav-item nav-link" id="onboardingNavBtn" style="display: none;" onclick="if(typeof showPetOnboarding === 'function') { showPetOnboarding(); } return false;">
+                    <i class="bi bi-heart-fill me-1"></i>Add Pet
+                </a>
                 <a href="contact.html" class="nav-item nav-link nav-contact bg-primary text-white px-5 ms-lg-5">Contact <i class="bi bi-arrow-right"></i></a>
             </div>
         </div>
     </nav>
     <!-- Navbar End -->
 
+    <!-- Login Modal Start -->
+    <div class="modal fade" id="loginModal" tabindex="-1" aria-labelledby="loginModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="loginModalLabel">Login</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="loginForm">
+                        <div class="mb-3">
+                            <label for="loginEmail" class="form-label">Email</label>
+                            <input type="email" class="form-control" id="loginEmail" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="loginPassword" class="form-label">Password</label>
+                            <input type="password" class="form-control" id="loginPassword" required>
+                        </div>
+                        <div class="alert alert-danger" id="loginError" style="display: none;"></div>
+                        <div class="d-grid">
+                            <button type="submit" class="btn btn-primary">Login</button>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <p class="text-center w-100">Don't have an account? <a href="#" data-bs-toggle="modal" data-bs-target="#registerModal" data-bs-dismiss="modal">Register here</a></p>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- Login Modal End -->
+
+    <!-- Register Modal Start -->
+    <div class="modal fade" id="registerModal" tabindex="-1" aria-labelledby="registerModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="registerModalLabel">Register</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="registerForm">
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="registerFullName" class="form-label">Full Name</label>
+                                <input type="text" class="form-control" id="registerFullName" required>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="registerEmail" class="form-label">Email</label>
+                                <input type="email" class="form-control" id="registerEmail" required>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="registerPassword" class="form-label">Password</label>
+                                <input type="password" class="form-control" id="registerPassword" required>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="registerPhone" class="form-label">Phone</label>
+                                <input type="tel" class="form-control" id="registerPhone" required>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="registerAddress" class="form-label">Address</label>
+                                <input type="text" class="form-control" id="registerAddress" required>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="registerGender" class="form-label">Gender</label>
+                                <select class="form-select" id="registerGender" required>
+                                    <option value="">Select Gender</option>
+                                    <option value="MALE">Male</option>
+                                    <option value="FEMALE">Female</option>
+                                    <option value="OTHER">Other</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label for="registerBirthDate" class="form-label">Birth Date</label>
+                            <input type="date" class="form-control" id="registerBirthDate" required>
+                        </div>
+                        <div class="alert alert-danger" id="registerError" style="display: none;"></div>
+                        <div class="alert alert-success" id="registerSuccess" style="display: none;"></div>
+                        <div class="d-grid">
+                            <button type="submit" class="btn btn-primary">Register</button>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <p class="text-center w-100">Already have an account? <a href="#" data-bs-toggle="modal" data-bs-target="#loginModal" data-bs-dismiss="modal">Login here</a></p>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- Register Modal End -->
 
     <!-- Products Start -->
     <div class="container-fluid py-5">
@@ -110,8 +236,8 @@
                         <h6 class="text-uppercase">Quality Pet Foods</h6>
                         <h5 class="text-primary mb-0">$199.00</h5>
                         <div class="btn-action d-flex justify-content-center">
-                            <a class="btn btn-primary py-2 px-3" href=""><i class="bi bi-cart"></i></a>
-                            <a class="btn btn-primary py-2 px-3" href=""><i class="bi bi-eye"></i></a>
+                            <a class="btn btn-primary py-2 px-3" href="#" onclick="handleAddToCart(event, '1', 'Quality Pet Foods', 199.00, 'img/product-1.png'); return false;"><i class="bi bi-cart"></i></a>
+                            <a class="btn btn-primary py-2 px-3" href="product-detail.html?id=1"><i class="bi bi-eye"></i></a>
                         </div>
                     </div>
                 </div>
@@ -121,8 +247,8 @@
                         <h6 class="text-uppercase">Quality Pet Foods</h6>
                         <h5 class="text-primary mb-0">$199.00</h5>
                         <div class="btn-action d-flex justify-content-center">
-                            <a class="btn btn-primary py-2 px-3" href=""><i class="bi bi-cart"></i></a>
-                            <a class="btn btn-primary py-2 px-3" href=""><i class="bi bi-eye"></i></a>
+                            <a class="btn btn-primary py-2 px-3" href="#" onclick="handleAddToCart(event, '2', 'Quality Pet Foods', 199.00, 'img/product-2.png'); return false;"><i class="bi bi-cart"></i></a>
+                            <a class="btn btn-primary py-2 px-3" href="product-detail.html?id=2"><i class="bi bi-eye"></i></a>
                         </div>
                     </div>
                 </div>
@@ -132,8 +258,8 @@
                         <h6 class="text-uppercase">Quality Pet Foods</h6>
                         <h5 class="text-primary mb-0">$199.00</h5>
                         <div class="btn-action d-flex justify-content-center">
-                            <a class="btn btn-primary py-2 px-3" href=""><i class="bi bi-cart"></i></a>
-                            <a class="btn btn-primary py-2 px-3" href=""><i class="bi bi-eye"></i></a>
+                            <a class="btn btn-primary py-2 px-3" href="#" onclick="handleAddToCart(event, '3', 'Quality Pet Foods', 199.00, 'img/product-3.png'); return false;"><i class="bi bi-cart"></i></a>
+                            <a class="btn btn-primary py-2 px-3" href="product-detail.html?id=3"><i class="bi bi-eye"></i></a>
                         </div>
                     </div>
                 </div>
@@ -143,8 +269,8 @@
                         <h6 class="text-uppercase">Quality Pet Foods</h6>
                         <h5 class="text-primary mb-0">$199.00</h5>
                         <div class="btn-action d-flex justify-content-center">
-                            <a class="btn btn-primary py-2 px-3" href=""><i class="bi bi-cart"></i></a>
-                            <a class="btn btn-primary py-2 px-3" href=""><i class="bi bi-eye"></i></a>
+                            <a class="btn btn-primary py-2 px-3" href="#" onclick="handleAddToCart(event, '4', 'Quality Pet Foods', 199.00, 'img/product-4.png'); return false;"><i class="bi bi-cart"></i></a>
+                            <a class="btn btn-primary py-2 px-3" href="product-detail.html?id=4"><i class="bi bi-eye"></i></a>
                         </div>
                     </div>
                 </div>
@@ -154,8 +280,8 @@
                         <h6 class="text-uppercase">Quality Pet Foods</h6>
                         <h5 class="text-primary mb-0">$199.00</h5>
                         <div class="btn-action d-flex justify-content-center">
-                            <a class="btn btn-primary py-2 px-3" href=""><i class="bi bi-cart"></i></a>
-                            <a class="btn btn-primary py-2 px-3" href=""><i class="bi bi-eye"></i></a>
+                            <a class="btn btn-primary py-2 px-3" href="#" onclick="handleAddToCart(event, '1', 'Quality Pet Foods', 199.00, 'img/product-1.png'); return false;"><i class="bi bi-cart"></i></a>
+                            <a class="btn btn-primary py-2 px-3" href="product-detail.html?id=1"><i class="bi bi-eye"></i></a>
                         </div>
                     </div>
                 </div>
@@ -206,22 +332,22 @@
                         </div>
                         <div class="text-center p-4">
                             <div class="d-flex align-items-center justify-content-between mb-1">
-                                <span>HTML5 & CSS3</span>
+                                <span>Pet Grooming</span>
                                 <i class="bi bi-check2 fs-4 text-primary"></i>
                             </div>
                             <div class="d-flex align-items-center justify-content-between mb-1">
-                                <span>Bootstrap v5</span>
+                                <span>Basic Bath</span>
                                 <i class="bi bi-check2 fs-4 text-primary"></i>
                             </div>
                             <div class="d-flex align-items-center justify-content-between mb-1">
-                                <span>Responsive Layout</span>
+                                <span>Nail Trimming</span>
                                 <i class="bi bi-x fs-4 text-danger"></i>
                             </div>
                             <div class="d-flex align-items-center justify-content-between mb-1">
-                                <span>Browsers Compatibility</span>
+                                <span>Ear Cleaning</span>
                                 <i class="bi bi-x fs-4 text-danger"></i>
                             </div>
-                            <a href="" class="btn btn-primary text-uppercase py-2 px-4 my-3">Order Now</a>
+                            <a href="booking.html" class="btn btn-primary text-uppercase py-2 px-4 my-3" onclick="handleOrderNow(event, 'Basic')">Order Now</a>
                         </div>
                     </div>
                 </div>
@@ -239,22 +365,22 @@
                         </div>
                         <div class="text-center p-4">
                             <div class="d-flex align-items-center justify-content-between mb-1">
-                                <span>HTML5 & CSS3</span>
+                                <span>Pet Grooming</span>
                                 <i class="bi bi-check2 fs-4 text-primary"></i>
                             </div>
                             <div class="d-flex align-items-center justify-content-between mb-1">
-                                <span>Bootstrap v5</span>
+                                <span>Full Spa Package</span>
                                 <i class="bi bi-check2 fs-4 text-primary"></i>
                             </div>
                             <div class="d-flex align-items-center justify-content-between mb-1">
-                                <span>Responsive Layout</span>
+                                <span>Nail Trimming</span>
                                 <i class="bi bi-check2 fs-4 text-primary"></i>
                             </div>
                             <div class="d-flex align-items-center justify-content-between mb-1">
-                                <span>Browsers Compatibility</span>
+                                <span>Ear Cleaning</span>
                                 <i class="bi bi-x fs-4 text-danger"></i>
                             </div>
-                            <a href="" class="btn btn-primary text-uppercase py-2 px-4 my-3">Order Now</a>
+                            <a href="booking.html" class="btn btn-primary text-uppercase py-2 px-4 my-3" onclick="handleOrderNow(event, 'Standard')">Order Now</a>
                         </div>
                     </div>
                 </div>
@@ -272,22 +398,22 @@
                         </div>
                         <div class="text-center p-4">
                             <div class="d-flex align-items-center justify-content-between mb-1">
-                                <span>HTML5 & CSS3</span>
+                                <span>Pet Grooming</span>
                                 <i class="bi bi-check2 fs-4 text-primary"></i>
                             </div>
                             <div class="d-flex align-items-center justify-content-between mb-1">
-                                <span>Bootstrap v5</span>
+                                <span>Full Spa Package</span>
                                 <i class="bi bi-check2 fs-4 text-primary"></i>
                             </div>
                             <div class="d-flex align-items-center justify-content-between mb-1">
-                                <span>Responsive Layout</span>
+                                <span>Nail Trimming</span>
                                 <i class="bi bi-check2 fs-4 text-primary"></i>
                             </div>
                             <div class="d-flex align-items-center justify-content-between mb-1">
-                                <span>Browsers Compatibility</span>
+                                <span>Ear Cleaning</span>
                                 <i class="bi bi-check2 fs-4 text-primary"></i>
                             </div>
-                            <a href="" class="btn btn-primary text-uppercase py-2 px-4 my-3">Order Now</a>
+                            <a href="booking.html" class="btn btn-primary text-uppercase py-2 px-4 my-3" onclick="handleOrderNow(event, 'Extended')">Order Now</a>
                         </div>
                     </div>
                 </div>
@@ -388,8 +514,26 @@
     <script src="lib/waypoints/waypoints.min.js"></script>
     <script src="lib/owlcarousel/owl.carousel.min.js"></script>
 
+    <!-- API Service -->
+    <script src="js/api-service.js"></script>
+
     <!-- Template Javascript -->
     <script src="js/main.js"></script>
+    
+    <!-- Auth Script -->
+    <script src="js/auth.js"></script>
+    
+    <!-- Pricing Handler -->
+    <script src="js/pricing.js"></script>
+    
+    <!-- Product Handlers (for static HTML) -->
+    <script src="js/product-handlers.js"></script>
+    
+    <!-- Product Script -->
+    <script src="js/product.js"></script>
+    
+    <!-- Cart Badge -->
+    <script src="js/cart-badge.js"></script>
 </body>
 
 </html>
