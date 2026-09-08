@@ -9,6 +9,7 @@
     function setupContactForm() {
         $('#contactForm').on('submit', async function(e) {
             e.preventDefault();
+            e.stopPropagation();
 
             const contactData = {
                 name: $('#contactName').val(),

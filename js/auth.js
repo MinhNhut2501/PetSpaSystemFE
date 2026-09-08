@@ -2,9 +2,15 @@
 (function() {
     'use strict';
 
-    // Initialize auth state on page load
+    function showAuthError($el, message) {
+        // text() only — never .html() raw API/CF responses (embeds challenge pages in the modal)
+        $el.text(message || 'Request failed').show();
+    }
+
+    // Initialize auth state + bind forms after DOM ready
     $(document).ready(function() {
         updateAuthUI();
+        bindAuthForms();
     });
 
     // Update UI based on authentication state
@@ -17,56 +23,60 @@
             $('#authUserName').text(userInfo.fullName || userInfo.email || 'User');
             $('#loginBtn').hide();
             $('#registerBtn').hide();
-        $('#authDivider').show();
-        $('#logoutBtn').show();
-        $('#profileBtn').show();
-        $('#onboardingBtn').show();
-        $('#onboardingNavBtn').show();
+            $('#authDivider').show();
+            $('#logoutBtn').show();
+            $('#profileBtn').show();
+            $('#onboardingBtn').show();
+            $('#onboardingNavBtn').show();
         } else {
             // User is not logged in
             $('#authUserName').text('Login');
             $('#loginBtn').show();
             $('#registerBtn').show();
-        $('#authDivider').hide();
-        $('#logoutBtn').hide();
-        $('#profileBtn').hide();
-        $('#onboardingBtn').hide();
-        $('#onboardingNavBtn').hide();
+            $('#authDivider').hide();
+            $('#logoutBtn').hide();
+            $('#profileBtn').hide();
+            $('#onboardingBtn').hide();
+            $('#onboardingNavBtn').hide();
         }
     }
 
-    // Login Form Handler
-    $('#loginForm').on('submit', async function(e) {
+    function bindAuthForms() {
+        // Prevent any native navigation to API URLs (causes GET → 405 behind Cloudflare)
+        $('#loginForm').attr({ method: 'post', action: '#' });
+        $('#registerForm').attr({ method: 'post', action: '#' });
+
+        $('#loginForm').off('submit.auth').on('submit.auth', handleLogin);
+        $('#registerForm').off('submit.auth').on('submit.auth', handleRegister);
+    }
+
+    // Login: always fetch POST — never form action / window.location to API
+    async function handleLogin(e) {
         e.preventDefault();
-        
+        e.stopPropagation();
+
         const email = $('#loginEmail').val();
         const password = $('#loginPassword').val();
         const errorDiv = $('#loginError');
-        const submitBtn = $(this).find('button[type="submit"]');
+        const submitBtn = $('#loginForm').find('button[type="submit"]');
 
-        // Clear previous errors
         errorDiv.hide().text('');
         submitBtn.prop('disabled', true).text('Logging in...');
 
         try {
             const response = await ApiServices.identity.login(email, password);
-            
+
             if (response.data && response.data.token) {
-                // Store token
                 AuthUtils.setAuthToken(response.data.token);
-                
-                // Try to get user profile
+
                 try {
-                    // Extract userId from token or use email to find user
-                    // For now, we'll store basic info and fetch profile separately
                     const userInfo = {
                         email: email,
                         fullName: response.data.fullName || email.split('@')[0],
-                        userId: response.data.userId || email // Temporary, should be from JWT
+                        userId: response.data.userId || email
                     };
                     AuthUtils.setUserInfo(userInfo);
-                    
-                    // Try to fetch full user profile
+
                     if (userInfo.userId) {
                         try {
                             const profileResponse = await ApiServices.user.getUserProfile(userInfo.userId);
@@ -79,55 +89,53 @@
                             }
                         } catch (profileError) {
                             console.log('Could not fetch user profile:', profileError);
-                            // Continue with basic info
                         }
                     }
                 } catch (userError) {
                     console.log('Error setting user info:', userError);
-                    // Store basic info anyway
                     AuthUtils.setUserInfo({
                         email: email,
                         fullName: email.split('@')[0]
                     });
                 }
 
-                // Update UI
                 updateAuthUI();
 
-                // Close modal
-                const loginModal = bootstrap.Modal.getInstance($('#loginModal')[0]);
-                loginModal.hide();
+                const loginModalEl = $('#loginModal')[0];
+                const loginModal = loginModalEl ? bootstrap.Modal.getInstance(loginModalEl) : null;
+                if (loginModal) loginModal.hide();
 
-                // Show success message
                 showNotification('Login successful!', 'success');
-
-                // Clear form
                 $('#loginForm')[0].reset();
 
-                // Check if user has pets - if not, show onboarding
                 setTimeout(async () => {
                     await checkPetOnboarding();
                 }, 1000);
             }
         } catch (error) {
             let errorMessage = 'Login failed. Please check your credentials.';
-            if (error.message.includes('CORS')) {
-                errorMessage = 'Lỗi CORS: Backend không cho phép request từ origin này.\nVui lòng kiểm tra CORS config trong API Gateway.';
-            } else if (error.message.includes('kết nối')) {
+            if (error.message && error.message.includes('Cloudflare')) {
+                errorMessage = error.message;
+            } else if (error.message && error.message.includes('CORS')) {
+                errorMessage = 'Lỗi CORS: Backend không cho phép request từ origin này. Vui lòng kiểm tra CORS config trong API Gateway.';
+            } else if (error.message && error.message.includes('kết nối')) {
                 errorMessage = 'Không thể kết nối đến server. Vui lòng kiểm tra backend đã chạy chưa.';
-            } else {
-                errorMessage = error.message || errorMessage;
+            } else if (error.message) {
+                errorMessage = error.message;
             }
-            errorDiv.html(errorMessage.replace(/\n/g, '<br>')).show();
+            showAuthError(errorDiv, errorMessage);
         } finally {
             submitBtn.prop('disabled', false).text('Login');
         }
-    });
+
+        return false;
+    }
 
     // Register Form Handler
-    $('#registerForm').on('submit', async function(e) {
+    async function handleRegister(e) {
         e.preventDefault();
-        
+        e.stopPropagation();
+
         const userData = {
             fullName: $('#registerFullName').val(),
             email: $('#registerEmail').val(),
@@ -140,44 +148,43 @@
 
         const errorDiv = $('#registerError');
         const successDiv = $('#registerSuccess');
-        const submitBtn = $(this).find('button[type="submit"]');
+        const submitBtn = $('#registerForm').find('button[type="submit"]');
 
-        // Clear previous messages
         errorDiv.hide().text('');
         successDiv.hide().text('');
         submitBtn.prop('disabled', true).text('Registering...');
 
         try {
             const response = await ApiServices.identity.register(userData);
-            
+
             if (response.code === 200 || response.code === 201) {
                 successDiv.text('Registration successful! Please check your email to verify your account.').show();
-                
-                // Clear form
                 $('#registerForm')[0].reset();
 
-                // Show pet onboarding after successful registration
                 setTimeout(() => {
                     const registerModal = bootstrap.Modal.getInstance($('#registerModal')[0]);
-                    registerModal.hide();
-                    // Show pet onboarding modal
+                    if (registerModal) registerModal.hide();
                     showPetOnboarding();
                 }, 2000);
             }
         } catch (error) {
             let errorMessage = 'Registration failed. Please try again.';
-            if (error.message.includes('CORS')) {
-                errorMessage = 'Lỗi CORS: Backend không cho phép request từ origin này.\nVui lòng kiểm tra CORS config trong API Gateway.';
-            } else if (error.message.includes('kết nối')) {
+            if (error.message && error.message.includes('Cloudflare')) {
+                errorMessage = error.message;
+            } else if (error.message && error.message.includes('CORS')) {
+                errorMessage = 'Lỗi CORS: Backend không cho phép request từ origin này. Vui lòng kiểm tra CORS config trong API Gateway.';
+            } else if (error.message && error.message.includes('kết nối')) {
                 errorMessage = 'Không thể kết nối đến server. Vui lòng kiểm tra backend đã chạy chưa.';
-            } else {
-                errorMessage = error.message || errorMessage;
+            } else if (error.message) {
+                errorMessage = error.message;
             }
-            errorDiv.html(errorMessage.replace(/\n/g, '<br>')).show();
+            showAuthError(errorDiv, errorMessage);
         } finally {
             submitBtn.prop('disabled', false).text('Register');
         }
-    });
+
+        return false;
+    }
 
     // Logout Handler
     $('#logoutBtn').on('click', function(e) {
@@ -190,27 +197,26 @@
     // Profile Handler
     $('#profileBtn').on('click', function(e) {
         e.preventDefault();
-        // Redirect to profile page
+        // Redirect to profile page (frontend page only — not API URL)
         window.location.href = 'profile.html';
     });
 
     // Show notification function
     function showNotification(message, type = 'info') {
-        // Create toast notification
         const toastHtml = `
             <div class="toast align-items-center text-white bg-${type === 'success' ? 'success' : type === 'error' ? 'danger' : 'primary'} border-0" role="alert" aria-live="assertive" aria-atomic="true" style="position: fixed; top: 20px; right: 20px; z-index: 9999;">
                 <div class="d-flex">
-                    <div class="toast-body">${message}</div>
+                    <div class="toast-body"></div>
                     <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
                 </div>
             </div>
         `;
-        
+
         const toastElement = $(toastHtml).appendTo('body');
+        toastElement.find('.toast-body').text(message);
         const toast = new bootstrap.Toast(toastElement[0]);
         toast.show();
-        
-        // Remove toast element after it's hidden
+
         toastElement.on('hidden.bs.toast', function() {
             $(this).remove();
         });
@@ -226,7 +232,6 @@
 
             const response = await ApiServices.pet.getPets(userInfo.userId);
             if (response && response.data && response.data.length === 0) {
-                // User has no pets, show onboarding
                 showPetOnboarding();
             }
         } catch (error) {
@@ -236,12 +241,9 @@
 
     // Show pet onboarding modal
     function showPetOnboarding() {
-        // If called manually, skip the check
         const skipCheck = arguments[0] === true;
-        
-        // Check if onboarding was already shown (unless manually triggered)
+
         if (!skipCheck && localStorage.getItem('petOnboardingShown') === 'true') {
-            // Still show if manually triggered
             if (!arguments[0]) {
                 return;
             }
@@ -261,7 +263,7 @@
                                 <i class="bi bi-heart fs-1 text-primary"></i>
                                 <p class="mt-3">To get started with booking services, please add your first pet to your profile.</p>
                             </div>
-                            <form id="onboardingPetForm">
+                            <form id="onboardingPetForm" method="post" action="#">
                                 <div class="row">
                                     <div class="col-md-6 mb-3">
                                         <label for="onboardingPetName" class="form-label">Pet Name <span class="text-danger">*</span></label>
@@ -320,14 +322,12 @@
             </div>
         `;
 
-        // Remove existing modal if any
         $('#petOnboardingModal').remove();
         $('body').append(onboardingHtml);
 
         const modal = new bootstrap.Modal(document.getElementById('petOnboardingModal'));
         modal.show();
 
-        // Setup form handler
         $('#onboardingPetForm').on('submit', async function(e) {
             e.preventDefault();
 
@@ -354,11 +354,11 @@
 
             try {
                 const response = await ApiServices.pet.createPet(petData);
-                
+
                 if (response && (response.code === 201 || response.code === 200)) {
                     showOnboardingSuccess('Pet added successfully!');
                     localStorage.setItem('petOnboardingShown', 'true');
-                    
+
                     setTimeout(() => {
                         const modalInstance = bootstrap.Modal.getInstance(document.getElementById('petOnboardingModal'));
                         modalInstance.hide();
@@ -392,10 +392,8 @@
         $('#onboardingError').hide();
     }
 
-    // Make updateAuthUI and showPetOnboarding available globally
     window.updateAuthUI = updateAuthUI;
     window.showPetOnboarding = function() {
-        showPetOnboarding(true); // Pass true to skip the check
+        showPetOnboarding(true);
     };
 })();
-

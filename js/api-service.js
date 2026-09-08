@@ -1,6 +1,12 @@
 // API Configuration
+// Production (click-hotel.cloud): same-origin empty base so CF cookies work.
+// Local: set window.API_BASE_URL = 'http://localhost:8080' before this script, or rely on hostname check.
 const API_CONFIG = {
-    BASE_URL: 'http://localhost:8080', // API Gateway URL
+    BASE_URL: (typeof window !== 'undefined' && window.API_BASE_URL != null)
+        ? window.API_BASE_URL
+        : (typeof window !== 'undefined' && /localhost|127\.0\.0\.1/.test(window.location.hostname)
+            ? 'http://localhost:8080'
+            : ''),
     IDENTITY_SERVICE: '/identity-service/api/auth',
     BOOKING_SERVICE: '/booking-service/api/bookings',
     USER_SERVICE: '/user-service/api/users',
@@ -11,6 +17,37 @@ const API_CONFIG = {
     SEARCH_SERVICE: '/search-service/api/search',
     CHAT_SERVICE: '/chat-service/api'
 };
+
+function isCloudflareChallengeResponse(status, contentType, bodyText) {
+    if (status === 403 || status === 429 || status === 503) {
+        const text = (bodyText || '').toLowerCase();
+        if (
+            text.includes('cloudflare') ||
+            text.includes('cf-browser-verification') ||
+            text.includes('just a moment') ||
+            text.includes('performing security verification') ||
+            text.includes('cf-challenge') ||
+            text.includes('attention required') ||
+            text.includes('__cf_chl')
+        ) {
+            return true;
+        }
+    }
+    if (contentType && contentType.includes('text/html') && bodyText) {
+        const text = bodyText.toLowerCase();
+        return text.includes('cloudflare') || text.includes('cf-') || text.includes('security verification');
+    }
+    return false;
+}
+
+function stripHtmlToText(value) {
+    if (value == null) return '';
+    const str = String(value);
+    if (!/<[a-z][\s\S]*>/i.test(str)) return str;
+    const tmp = document.createElement('div');
+    tmp.innerHTML = str;
+    return (tmp.textContent || tmp.innerText || 'Request failed').trim().slice(0, 300);
+}
 
 // Utility function to get auth token
 function getAuthToken() {
@@ -50,11 +87,12 @@ class ApiService {
         this.baseURL = API_CONFIG.BASE_URL;
     }
 
-    // Generic fetch method with error handling
+    // Generic fetch method with error handling — always XHR/fetch, never navigate the browser
     async fetch(url, options = {}) {
         const token = getAuthToken();
         const headers = {
             'Content-Type': 'application/json',
+            'Accept': 'application/json',
             ...options.headers
         };
 
@@ -62,66 +100,67 @@ class ApiService {
             headers['Authorization'] = `Bearer ${token}`;
         }
 
+        // Same-origin (production behind Cloudflare): include cookies so CF clearance works.
+        // Cross-origin local gateway: omit credentials.
+        const sameOrigin = !this.baseURL || this.baseURL.startsWith(window.location.origin);
+        const credentials = options.credentials != null
+            ? options.credentials
+            : (sameOrigin ? 'same-origin' : 'omit');
+
         try {
             const response = await fetch(`${this.baseURL}${url}`, {
                 ...options,
+                method: options.method || 'GET',
                 headers,
-                mode: 'cors', // Explicitly set CORS mode
-                credentials: 'omit' // Don't send credentials to avoid CORS issues
+                mode: 'cors',
+                credentials,
+                redirect: 'follow'
             });
 
-            // Handle CORS preflight failures
             if (response.status === 0 || response.type === 'opaque') {
-                throw new Error('CORS Error: Request bị chặn bởi browser. Vui lòng:\n1. Kiểm tra backend services đã chạy chưa\n2. Clear browser cache\n3. Kiểm tra CORS config');
+                throw new Error('CORS Error: Request bị chặn bởi browser. Vui lòng kiểm tra CORS / Cloudflare config.');
             }
 
-            // Check CORS headers first
-            const corsHeader = response.headers.get('Access-Control-Allow-Origin');
-            if (!corsHeader && response.status !== 200) {
-                console.warn('CORS header missing in response');
-            }
-
-            // Check if response is JSON before parsing
-            const contentType = response.headers.get('content-type');
+            const contentType = response.headers.get('content-type') || '';
             let data;
-            
-            try {
-                if (contentType && contentType.includes('application/json')) {
-                    data = await response.json();
-                } else {
-                    // Try to parse as JSON anyway (some servers don't set content-type correctly)
-                    const text = await response.text();
-                    try {
-                        data = JSON.parse(text);
-                    } catch (e) {
-                        // Handle non-JSON responses (like CORS errors)
-                        if (text.includes('CORS') || text.includes('cors') || text.includes('Invalid CORS')) {
-                            throw new Error('CORS Error: Backend không cho phép request từ origin này.\nVui lòng:\n1. Restart Identity Service và API Gateway\n2. Clear browser cache\n3. Kiểm tra User Service đã chạy chưa (port 8086)');
-                        }
-                        throw new Error(text || `HTTP error! status: ${response.status}`);
+            let rawText = '';
+
+            if (contentType.includes('application/json')) {
+                data = await response.json();
+            } else {
+                rawText = await response.text();
+
+                if (isCloudflareChallengeResponse(response.status, contentType, rawText)) {
+                    throw new Error(
+                        'Cloudflare đang chặn request API. Vui lòng tải lại trang, hoàn tất xác minh trên trang chủ (không phải trong form login), rồi thử lại. ' +
+                        'Khuyến nghị: tắt Bot Fight / Managed Challenge cho path /identity-service/* trên Cloudflare.'
+                    );
+                }
+
+                try {
+                    data = JSON.parse(rawText);
+                } catch (e) {
+                    if (rawText.includes('CORS') || rawText.includes('cors')) {
+                        throw new Error('CORS Error: Backend không cho phép request từ origin này.');
                     }
+                    // Never throw raw HTML — that gets injected into the UI and embeds CF challenges
+                    throw new Error(stripHtmlToText(rawText) || `HTTP error! status: ${response.status}`);
                 }
-            } catch (parseError) {
-                // If parsing fails but status is OK, might be CORS issue
-                if (response.ok && parseError.message.includes('JSON')) {
-                    throw new Error('CORS Error: Không thể đọc response từ server. Vui lòng:\n1. Restart Identity Service và API Gateway\n2. Clear browser cache\n3. Kiểm tra User Service đã chạy chưa (port 8086)');
-                }
-                throw parseError;
             }
 
             if (!response.ok) {
-                throw new Error(data.message || data.error || `HTTP error! status: ${response.status}`);
+                const msg = data.message || data.detail || data.error || data.title || `HTTP error! status: ${response.status}`;
+                throw new Error(stripHtmlToText(msg));
             }
 
             return data;
         } catch (error) {
             console.error('API Error:', error);
-            // Re-throw with more user-friendly message
-            if (error.message.includes('CORS')) {
+            if (error.message && (error.message.includes('CORS') || error.message.includes('Cloudflare'))) {
                 throw error;
             }
-            if (error.message.includes('Failed to fetch') || error.message.includes('NetworkError')) {
-                throw new Error('Không thể kết nối đến server. Vui lòng kiểm tra:\n1. Backend API đã chạy chưa?\n2. CORS config đã đúng chưa?\n3. URL API có đúng không?');
+            if (error.message && (error.message.includes('Failed to fetch') || error.message.includes('NetworkError'))) {
+                throw new Error('Không thể kết nối đến server. Vui lòng kiểm tra backend / Cloudflare / URL API.');
             }
             throw error;
         }
@@ -157,22 +196,23 @@ class ApiService {
 }
 
 // Identity Service (Authentication)
+// MUST use fetch/axios POST only — never form action or window.location to API URLs
 class IdentityService extends ApiService {
     async login(email, password) {
         const response = await this.post(`${API_CONFIG.IDENTITY_SERVICE}/login`, {
             email,
             password
         });
-        
+
         if (response.data && response.data.token) {
             setAuthToken(response.data.token);
         }
-        
+
         return response;
     }
 
     async register(userData) {
-        const response = await this.post(`${API_CONFIG.IDENTITY_SERVICE}/register`, {
+        return this.post(`${API_CONFIG.IDENTITY_SERVICE}/register`, {
             fullName: userData.fullName,
             email: userData.email,
             password: userData.password,
@@ -181,8 +221,6 @@ class IdentityService extends ApiService {
             gender: userData.gender,
             birthDate: userData.birthDate
         });
-        
-        return response;
     }
 
     logout() {
@@ -244,17 +282,43 @@ class UserService extends ApiService {
     async uploadAvatar(userId, file) {
         const formData = new FormData();
         formData.append('file', file);
-        
+
         const token = getAuthToken();
+        const sameOrigin = !this.baseURL || this.baseURL.startsWith(window.location.origin);
         const response = await fetch(`${this.baseURL}${API_CONFIG.USER_SERVICE}/${userId}/avatar`, {
             method: 'POST',
-            headers: {
-                'Authorization': `Bearer ${token}`
-            },
-            body: formData
+            headers: token ? { 'Authorization': `Bearer ${token}` } : {},
+            body: formData,
+            mode: 'cors',
+            credentials: sameOrigin ? 'same-origin' : 'omit'
         });
 
-        return response.json();
+        const contentType = response.headers.get('content-type') || '';
+        if (contentType.includes('application/json')) {
+            const data = await response.json();
+            if (!response.ok) {
+                throw new Error(stripHtmlToText(data.message || data.detail || data.error || `HTTP error! status: ${response.status}`));
+            }
+            return data;
+        }
+
+        const rawText = await response.text();
+        if (isCloudflareChallengeResponse(response.status, contentType, rawText)) {
+            throw new Error(
+                'Cloudflare đang chặn request API. Vui lòng tải lại trang, hoàn tất xác minh, rồi thử lại. ' +
+                'Khuyến nghị: Skip Bot Fight cho /user-service/* trên Cloudflare.'
+            );
+        }
+        try {
+            const data = JSON.parse(rawText);
+            if (!response.ok) {
+                throw new Error(stripHtmlToText(data.message || data.detail || data.error || `HTTP error! status: ${response.status}`));
+            }
+            return data;
+        } catch (e) {
+            if (e.message && e.message.includes('Cloudflare')) throw e;
+            throw new Error(stripHtmlToText(rawText) || `Upload failed (HTTP ${response.status})`);
+        }
     }
 }
 

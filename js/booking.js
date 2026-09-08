@@ -238,6 +238,7 @@
         // Add Pet Form Handler
         $('#addPetForm').on('submit', async function(e) {
             e.preventDefault();
+            e.stopPropagation();
 
             const userInfo = AuthUtils.getUserInfo();
             if (!userInfo || !userInfo.userId) {
@@ -293,6 +294,7 @@
 
         $('#bookingForm').on('submit', async function(e) {
             e.preventDefault();
+            e.stopPropagation();
 
             if (selectedServices.length === 0) {
                 showError('Please select at least one service');

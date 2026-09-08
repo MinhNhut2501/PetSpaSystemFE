@@ -249,6 +249,7 @@
         // Add/Edit Pet Form Handler
         $('#addPetForm').on('submit', async function(e) {
             e.preventDefault();
+            e.stopPropagation();
 
             const userInfo = AuthUtils.getUserInfo();
             if (!userInfo || !userInfo.userId) {
@@ -342,6 +343,7 @@
         // Profile form submission
         $('#profileForm').on('submit', async function(e) {
             e.preventDefault();
+            e.stopPropagation();
 
             const userInfo = AuthUtils.getUserInfo();
             if (!userInfo || !userInfo.userId) {
